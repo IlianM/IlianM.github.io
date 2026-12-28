@@ -1,0 +1,22 @@
+{
+  "cv": null,
+  "liens": {"github": "https://github.com/IlianM", "linkedin": "https://www.linkedin.com/in/ilian-maciuba-552100230"},
+  "projets": [
+    {"piece": "carenage", "fond": "blue", "nom": "MidnightTuneMod", "image": "img/midnight.webp", "technos": ["Next.js", "Three.js", "GSAP"], "code": "https://github.com/IlianM/midnighttunemodewebsite",
+     "texte": {"fr": "Le site d’un atelier de reprogrammation moteur, avec une voiture en 3D qui tourne au scroll.", "en": "Website for an engine tuning workshop, with a 3D car that turns as you scroll.", "zh": "汽车引擎调校工坊的官网，3D 汽车随滚动旋转。"}},
+    {"piece": "phares", "fond": "black", "nom": "Rénovation Optique", "image": "img/optique.webp", "technos": ["Next.js", "Tailwind"], "site": "https://ilian.maciuba.fr/SiteWebRenovationOptique/", "code": "https://github.com/IlianM/SiteWebRenovationOptique",
+     "texte": {"fr": "La vitrine d’un service qui redonne leur transparence aux phares ternis.", "en": "Showcase site for a service that makes dull headlights clear again.", "zh": "汽车大灯翻新服务的展示网站，让发黄的车灯恢复透明。"}},
+    {"piece": "roues", "fond": "red", "nom": "Londres week-end", "image": "img/londres.webp", "technos": ["JavaScript", "Leaflet"], "site": "https://ilian.maciuba.fr/londres-weekend/", "code": "https://github.com/IlianM/londres-weekend",
+     "texte": {"fr": "Trois jours à Londres sur une carte : étapes, trajets et cases à cocher en marchant.", "en": "Three days in London on one map: stops, routes and boxes to tick as you walk.", "zh": "一张地图玩转伦敦三天：景点、路线，边走边打卡。"}},
+    {"piece": "cadre", "fond": "light", "nom": "GroundVengers", "image": "img/ground.webp", "technos": ["React", "Three.js", "IFC"], "site": "https://ilian.maciuba.fr/groundvengers-viewer/", "code": "https://github.com/IlianM/groundvengers-viewer",
+     "texte": {"fr": "Un bâtiment intelligent à explorer en 3D : capteurs, réseau, IA et données. Projet d’équipe.", "en": "A smart building to explore in 3D: sensors, network, AI and data. Team project.", "zh": "可在浏览器中探索的 3D 智能建筑：传感器、网络、AI 与数据。团队项目。"}},
+    {"piece": "moteur", "fond": "red", "nom": "BetterBuyMotorbike", "image": "img/betterbuy.webp", "technos": ["Python", "Flask", "Scoring"], "prive": true, "demo": true,
+     "texte": {"fr": "Compare chaque moto d’occasion à ses semblables et fait ressortir les bonnes affaires.", "en": "Compares each used motorbike with similar ones and brings out the good deals.", "zh": "将每辆二手摩托与同类车型对比，找出真正划算的好车。"}},
+    {"piece": "reservoir", "fond": "blue", "nom": "MidnightAuctionTool", "image": "img/auction.webp", "technos": ["Python", "CustomTkinter"], "code": "https://github.com/IlianM/MidnightAuctionTool", "demo": true,
+     "texte": {"fr": "Calcule le prix maximum à miser aux enchères auto, réparations et marge comprises.", "en": "Works out the highest bid to make at car auctions, repairs and margin included.", "zh": "计算汽车拍卖的最高出价，已含维修成本与利润。"}},
+    {"piece": "echap", "fond": "light", "nom": "Death Must Pygame", "image": "img/pygame.webp", "technos": ["Python", "Pygame"], "code": "https://github.com/IlianM/survivor",
+     "texte": {"fr": "Le dernier humain contre des vagues de gobelins. Tu montes de niveau, eux aussi.", "en": "The last human against waves of goblins. You level up, and so do they.", "zh": "最后的人类对抗一波又一波哥布林。你在升级，它们也在变强。"}},
+    {"piece": "selle", "fond": "black", "nom": "Bob’s Idle Game", "image": "img/bob.webp", "technos": ["React", "Vite", "Vitest"], "prive": true,
+     "texte": {"fr": "Bob grandit clic après clic, même quand tu restes assis à ne rien faire.", "en": "Bob grows click by click, even while you sit back and do nothing.", "zh": "点一点，Bob 就会成长；你坐着不动，他也不会停。"}}
+  ]
+}
