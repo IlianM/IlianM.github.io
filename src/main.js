@@ -83,9 +83,9 @@ function tick(t){requestAnimationFrame(tick);const dt=Math.min(.05,(t-lastT)/100
   const sc=S.s<I.moi-.24?0:S.s<I.dem-.24?1:S.s<I.pro-.24?2:S.s<I.cir-.14?3:S.s<I.fin-.12?4:5;if(sc!==pro){pro=sc;document.body.classList.toggle('fin',sc===5);[...$('gears').querySelectorAll('a')].forEach((a,j)=>j===sc?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'))}
   // régime : monte dans chaque rapport, retombe au passage du suivant
   const lo=B[g][0],hi=B[g+1]?.[0]??lo+1,k=clamp((S.s-lo)/(hi-lo));S.blip*=Math.exp(-dt*3.2);
-  let want=B[g][1]===0?1500:3000+Math.pow(k,.85)*10200+Math.min(1000,Math.abs(S.v)*500);want+=S.blip*8500;want=Math.min(14300,want);
+  let want=B[g][1]===0?1500:(B[g][1]>=2?5000:3000)+Math.pow(k,.85)*(B[g][1]>=2?8200:10200)+Math.min(1000,Math.abs(S.v)*500);want+=S.blip*8500;want=Math.min(14300,want);
   // après une montée de rapport, le régime tombe franchement pendant un temps fixe, même en défilant vite
-  if(drop>0){drop-=dt;want=Math.min(want,3000)}if(S.cut>.5)want=0;
+  if(drop>0){drop-=dt;want=Math.min(want,5000)}if(S.cut>.5)want=0;
   S.rpm+=(want-S.rpm)*(1-Math.exp(-dt*(want>S.rpm?4.5:drop>0?9:5)));const jit=S.cut>.5?0:Math.sin(t*.021)*45+Math.sin(t*.047)*30;rev(Math.max(60,S.rpm+jit),clamp(Math.abs(S.v)*.5+S.blip));
   const sweep=S.ign<1&&S.ign>0?Math.sin(Math.PI*clamp(S.ign))*15000:0;setGauge(Math.max(sweep,S.rpm+jit));
   // vibrations : fortes au ralenti, plus serrées en montant
