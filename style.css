@@ -51,7 +51,7 @@ body:not(.past) #me{opacity:0;pointer-events:none;visibility:hidden}
 #snd{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;font-weight:600;font-size:15px;background:rgba(8,9,12,.82);clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
 #snd[aria-pressed=true]{background:var(--red)}#snd[aria-pressed=true] .x,#snd[aria-pressed=false] .w{display:none}
 /* moi */
-.giant{position:sticky;top:0;height:100vh;height:100svh;margin-bottom:-100vh;margin-bottom:-100svh;z-index:1;overflow:clip;font:italic 800 47vw/100vh BC,"Arial Narrow",sans-serif;line-height:80svh;text-align:center;letter-spacing:-.02em;white-space:nowrap;color:#fff}
+.giant{position:relative;height:100vh;height:100svh;margin-bottom:-100vh;margin-bottom:-100svh;z-index:1;overflow:clip;font:italic 800 47vw/100vh BC,"Arial Narrow",sans-serif;line-height:80svh;text-align:center;letter-spacing:-.02em;white-space:nowrap;color:#fff}
 .mots{display:flex;flex-wrap:wrap;gap:.02em .32em;font-size:clamp(44px,6.500vw,100px)}
 /* démontage */
 #moi{height:290vh}#demontage{height:320vh}#demontage .c{bottom:auto;top:max(74px,10vh)}
