@@ -1,7 +1,9 @@
 import {TXT,LANGS} from './i18n.js';
 import {toggle,isOn,rev,clunk} from './sound.js';
 const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-const root=document.documentElement;root.classList.add('js');
+const root=document.documentElement;root.classList.add('js','lock');
+// la 3D se télécharge tout de suite, en parallèle du reste
+const t00=performance.now(),load=k=>$('rv').style.transform=`translateX(${k*100}%)`,scene=import('./scene.js');scene.catch(()=>{});setTimeout(()=>load(.22),60);
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
@@ -75,7 +77,7 @@ function shift(from,to){const v=Math.abs(S.v),a=clamp(.24+Math.pow(v/3,1.1)*.76,
   if(to){const g=$('gear');g.style.setProperty('--p',(1+a*.22).toFixed(2));g.classList.remove('hit');void g.offsetWidth;g.classList.add('hit')}}
 function tick(t){requestAnimationFrame(tick);const dt=Math.min(.05,(t-lastT)/1000||.016);lastT=t;
   const vy=(scrollY-lastY)/H/dt;lastY=scrollY;S.v+=(vy-S.v)*(1-Math.exp(-dt*9));
-  S.sm+=(S.s-S.sm)*(calm?1:1-Math.exp(-dt*7.5));if(Math.abs(S.s-S.sm)>2.5)S.sm=S.s-Math.sign(S.s-S.sm)*2.5;
+  const soft=S.sm>I.cir-.1&&S.sm<I.fin?4.2:7.5;S.sm+=(S.s-S.sm)*(calm?1:1-Math.exp(-dt*soft));if(Math.abs(S.s-S.sm)>2.5)S.sm=S.s-Math.sign(S.s-S.sm)*2.5;
   let g=0;while(g<B.length-1&&S.s>=B[g+1][0])g++;
   if(g!==slot){const to=B[g][1];if(slot>=0&&to&&Math.abs(g-slot)<=2)shift(B[slot][1],to);slot=g;$('gear').textContent='N123456'[to]}
   const sc=S.s<I.moi-.24?0:S.s<I.dem-.24?1:S.s<I.pro-.24?2:S.s<I.cir-.14?3:S.s<I.fin-.12?4:5;if(sc!==pro){pro=sc;document.body.classList.toggle('fin',sc===5);[...$('gears').querySelectorAll('a')].forEach((a,j)=>j===sc?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'))}
@@ -106,10 +108,12 @@ const ui=()=>{const o=isOn();document.body.classList.toggle('run',o&&!cut);$('sn
 $('snd').onclick=()=>{if(cut){$('cut').click();if(isOn())return}if(toggle())S.blip=.7;ui()};$('go').onclick=()=>{if(cut)$('cut').click();if(toggle())S.blip=1;ui();S.wake()};
 let was=false;$('cut').onclick=()=>{cut=!cut;S.cut=cut?1:0;if(cut){was=isOn();toggle(false)}else{S.blip=1;if(was)toggle(true)}ui();$('cut').textContent=TXT[lang][cut?'remettre':'couper'];S.wake()};
 setLang(lang);
-requestAnimationFrame(()=>root.classList.add('on'));
+load(.4);
 // lien direct vers une scène : les fiches viennent d'être créées, le navigateur n'a pas pu y aller seul
 if(location.hash.length>1){const e=document.getElementById(decodeURIComponent(location.hash.slice(1)));if(e){e.scrollIntoView();S.s=S.sm=calc()}}
 
 /* ---------- 3D : chargée après le texte ---------- */
-try{const m=await import('./scene.js');await m.start(S,$('gl'))}
-catch(e){console.warn('3D indisponible',e);root.classList.add('nogl');const im=el('img','poster');im.src='img/moto.webp';im.alt='';document.body.append(im);S.ign=2}
+let opened=false;const open=()=>{if(opened)return;opened=true;load(1);setTimeout(()=>{root.classList.add('open');root.classList.remove('lock');S.t0=performance.now()+260;setTimeout(()=>$('intro').remove(),1700)},Math.max(260,1100-(performance.now()-t00)))};
+setTimeout(open,12000);// jamais bloquant, même avec un réseau très lent
+try{const m=await scene;load(.62);await new Promise(r=>setTimeout(r,60));await m.start(S,$('gl'),load);open()}
+catch(e){console.warn('3D indisponible',e);root.classList.add('nogl');const im=el('img','poster');im.src='img/moto.webp';im.alt='';document.body.append(im);S.ign=2;im.decode().catch(()=>{}).then(open)}
