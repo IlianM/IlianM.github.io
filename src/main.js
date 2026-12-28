@@ -107,6 +107,8 @@ $('snd').onclick=()=>{if(cut){$('cut').click();if(isOn())return}if(toggle())S.bl
 let was=false;$('cut').onclick=()=>{cut=!cut;S.cut=cut?1:0;if(cut){was=isOn();toggle(false)}else{S.blip=1;if(was)toggle(true)}ui();$('cut').textContent=TXT[lang][cut?'remettre':'couper'];S.wake()};
 setLang(lang);
 requestAnimationFrame(()=>root.classList.add('on'));
+// lien direct vers une scène : les fiches viennent d'être créées, le navigateur n'a pas pu y aller seul
+if(location.hash.length>1){const e=document.getElementById(decodeURIComponent(location.hash.slice(1)));if(e){e.scrollIntoView();S.s=S.sm=calc()}}
 
 /* ---------- 3D : chargée après le texte ---------- */
 try{const m=await import('./scene.js');await m.start(S,$('gl'))}
