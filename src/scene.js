@@ -38,6 +38,10 @@ export async function start(S,cv,load=()=>{}){
   [['2022','#d2001a','#fff'],['2024','#d2001a','#fff'],['2025','#d2001a','#fff'],['2027','#d2001a','#fff'],['27','#d2001a','#fff',1]].forEach(([t,b,f,c],i)=>{const u=c?.895:GU[i],q=fr[Math.round(u*N)],g=new T.Group();g.position.copy(q.p);g.rotation.y=Math.atan2(-q.d.z,q.d.x);const mt=new T.MeshBasicMaterial({map:sign(t,b,f,c),toneMapped:false}),pan=new T.Mesh(new T.BoxGeometry(.14,1.12,5.7),[mt,mt,post,post,post,post]);pan.position.y=3.3;pan.castShadow=true;g.add(pan);for(const s of[-1,1]){const p=new T.Mesh(new T.BoxGeometry(.14,3.85,.14),post);p.position.set(0,1.925,s*2.85);g.add(p)}const own=new Map();g.traverse(o=>{if(!o.isMesh)return;const cl=m=>{if(!own.has(m)){const n=m.clone();n.transparent=true;own.set(m,n)}return own.get(m)};o.material=Array.isArray(o.material)?o.material.map(cl):cl(o.material)});gantries.push({g,mats:[...own.values()]});track.add(g)});
 
   // position continue sur la piste : aucune marche entre deux points de mesure
+  // années peintes sur le goudron, à plat, sous chaque portique (le texte se lit dans le sens de la course)
+  const yearMat=new T.MeshStandardMaterial({transparent:true,depthWrite:false,roughness:.9,polygonOffset:true,polygonOffsetFactor:-4});
+  ['2022','2024','2025','2027'].forEach((t,i)=>{const c=document.createElement('canvas');c.width=1024;c.height=200;const x=c.getContext('2d');x.font='italic 800 170px BC,"Arial Narrow",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillStyle='rgba(255,255,255,.85)';x.fillText(t,512,104);const q=new T.CanvasTexture(c);q.colorSpace=T.SRGBColorSpace;q.anisotropy=8;
+    const f=fr[Math.round(GU[i]*N)],g=new T.Group();g.position.copy(f.p);g.rotation.y=Math.atan2(-f.d.z,f.d.x);const m=new T.Mesh(new T.PlaneGeometry(3.2,.64),yearMat.clone());m.material.map=q;m.rotation.x=-PI/2;m.position.y=.007;g.add(m);track.add(g)});
   const mkq=()=>({p:V(),d:V(),k:0}),cq=mkq(),aq=mkq(),bq=mkq(),ahead2=V();const along=(u,o=cq)=>{const f=clamp(u)*N,i=Math.min(N-1,Math.floor(f)),a=fr[i],b=fr[i+1],k=f-i;o.p.lerpVectors(a.p,b.p,k);o.d.lerpVectors(a.d,b.d,k).normalize();o.k=mix(a.k,b.k,k);return o};
 
   /* poses des pièces */
@@ -61,8 +65,8 @@ export async function start(S,cv,load=()=>{}){
   /* caméra : azimut, élévation, largeur et hauteur à faire tenir, cible, décalage écran */
   const D=PI/180;let CK=[];
   function camKeys(){const h1=S.hold(1),h2=S.hold(2);CK=port?[
-    [0,[138,3,1.95,1.5,.0,.56,0,0,.19]],[.5,[92,4,1.6,1.5,0,.56,0,0,.14]],[1,[-24,3,2.3,1.5,0,.55,0,0,.04]],[1+h1,[24,6,2.3,1.5,0,.55,0,0,.04]],[2,[30,12,2.6,2.2,0,.55,0,0,-.05]],[2+h2,[44,16,2.75,2.6,0,.60,0,0,-.06]]]:[
-    [0,[142,2,3.2,1.6,.05,.52,0,.22,.0]],[.5,[92,4,2.4,1.6,0,.54,0,.08,0]],[1,[-22,2,3.3,2.15,0,.50,0,.0,-.045]],[1+h1,[24,5,3.3,2.15,0,.50,0,.0,-.045]],[2,[30,12,3.6,2.5,0,.56,0,.12,-.05]],[2+h2,[42,14,3.8,2.8,0,.56,0,.155,-.05]]];
+    [0,[138,3,1.95,1.5,.0,.56,0,0,.19]],[.5,[92,4,1.6,1.5,0,.56,0,0,.14]],[1,[-24,3,2.3,1.5,0,.55,0,0,.04]],[1+h1,[24,6,2.3,1.5,0,.55,0,0,.04]],[2,[30,12,2.8,2.35,0,.55,0,0,-.05]],[2+h2,[44,16,2.95,2.8,0,.60,0,0,-.06]]]:[
+    [0,[142,2,3.2,1.6,.05,.52,0,.22,.0]],[.5,[92,4,2.4,1.6,0,.54,0,.08,0]],[1,[-22,2,3.3,2.15,0,.50,0,.0,-.045]],[1+h1,[24,5,3.3,2.15,0,.50,0,.0,-.045]],[2,[30,12,3.85,2.68,0,.56,0,.12,-.05]],[2+h2,[42,14,4.1,3.0,0,.56,0,.155,-.05]]];
     CK.push([I.pro-.03,[0,0,.1,PH,0,.5,0,0,0]],[I.cir-1+S.hold(I.cir-1),[0,0,.1,PH,0,.5,0,0,0]])}
   const ck=s=>{let i=0;while(i<CK.length-1&&s>=CK[i+1][0])i++;const [a,A]=CK[i],[b,Q]=CK[Math.min(CK.length-1,i+1)],k=b>a?ss(a,b,s):0;return A.map((v,j)=>mix(v,Q[j],k))};
   const tan=()=>Math.tan(15*D),dist=(w,h)=>Math.max(h/2/tan(),w/2/tan()/cam.aspect);
