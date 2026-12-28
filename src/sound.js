@@ -2,7 +2,8 @@
 // Le compte-tours fait fondre les boucles entre elles et décale leur hauteur ; rien n'est synthétisé.
 let C,G,on=false,keep,loading;
 // fichier, régime du compte-tours où la boucle se joue à sa hauteur d'origine
-const LOOPS=[['audio/moteur-ralenti.mp3',1500],['audio/moteur-7000.mp3',7000],['audio/moteur-12000.mp3',12000]];
+// le ralenti est joué un ton plus bas que sa source : plus grave, moins de claquements
+const LOOPS=[['audio/moteur-ralenti.mp3',1500,.85],['audio/moteur-7000.mp3',7000,1],['audio/moteur-12000.mp3',12000,1]];
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 // fondu à puissance constante entre deux régimes voisins : la somme des carrés reste égale à 1
 function weights(r){
@@ -29,9 +30,9 @@ function load(){
 function tune(r,load){
   const t=C.currentTime,k=clamp(r/14000),w=weights(r);
   // hauteur : chaque boucle suit le régime autour de son point de référence, dans la limite de ±25 %
-  G.loops.forEach(({src,g},i)=>{g.gain.setTargetAtTime(w[i],t,.08);src.playbackRate.setTargetAtTime(clamp(r/LOOPS[i][1],.8,1.25),t,.12)});
-  // timbre : sombre au ralenti, il s'ouvre avec le régime
-  G.lp.frequency.setTargetAtTime(450+k*k*2500+load*600,t,.08)}
+  G.loops.forEach(({src,g},i)=>{g.gain.setTargetAtTime(w[i],t,.08);src.playbackRate.setTargetAtTime(LOOPS[i][2]*clamp(r/LOOPS[i][1],.8,1.25),t,.12)});
+  // timbre : très sombre au ralenti, il s'ouvre avec le régime
+  G.lp.frequency.setTargetAtTime(200+k*k*2500+load*600,t,.08)}
 const LEVEL=.55;
 // iPhone : sans cela, le bouton silencieux coupe aussi le son du site
 function unlock(){
