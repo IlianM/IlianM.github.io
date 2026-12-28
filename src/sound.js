@@ -7,7 +7,8 @@ const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 // fondu à puissance constante entre deux régimes voisins : la somme des carrés reste égale à 1
 function weights(r){
   const [a,b,c]=LOOPS.map(l=>l[1]),w=[0,0,0];
-  if(r<=b){const k=clamp((r-a)/(b-a))*Math.PI/2;w[0]=Math.cos(k);w[1]=Math.sin(k)}
+  // le ralenti reste seul jusqu'à 3500 tr/min : la boucle aiguë n'entre pas dans les bas régimes
+  if(r<=b){const k=clamp((r-3500)/(b-3500))*Math.PI/2;w[0]=Math.cos(k);w[1]=Math.sin(k)}
   else{const k=clamp((r-b)/(c-b))*Math.PI/2;w[1]=Math.cos(k);w[2]=Math.sin(k)}
   return w}
 function graph(C,dest){
@@ -29,7 +30,8 @@ function tune(r,load){
   const t=C.currentTime,k=clamp(r/14000),w=weights(r);
   // hauteur : chaque boucle suit le régime autour de son point de référence, dans la limite de ±25 %
   G.loops.forEach(({src,g},i)=>{g.gain.setTargetAtTime(w[i],t,.08);src.playbackRate.setTargetAtTime(clamp(r/LOOPS[i][1],.8,1.25),t,.12)});
-  G.lp.frequency.setTargetAtTime(1200+k*k*2600+load*900,t,.08)}
+  // timbre : sombre au ralenti, il s'ouvre avec le régime
+  G.lp.frequency.setTargetAtTime(450+k*k*2500+load*600,t,.08)}
 const LEVEL=.55;
 // iPhone : sans cela, le bouton silencieux coupe aussi le son du site
 function unlock(){
