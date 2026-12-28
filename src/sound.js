@@ -1,23 +1,26 @@
 // Quatre cylindres synthétisé : aucun fichier audio.
 let C,G,on=false,keep;
+// Principe : un train d'explosions graves et irrégulières passe dans une ligne d'échappement
+// aux résonances FIXES. Le timbre reste donc grave quand le régime monte, au lieu de siffler.
+function pulses(C){const N=2048,x=new Float32Array(N),amp=[1,.72,.93,.64],pos=[0,.262,.494,.763];
+  for(let c=0;c<4;c++)for(let i=0;i<N;i++){const t=(i/N-pos[c]+1)%1;x[i]+=amp[c]*(Math.exp(-t*26)*(1-Math.exp(-t*260))-.34*Math.exp(-Math.pow((t-.10)/.035,2)))}
+  const H=72,re=new Float32Array(H),im=new Float32Array(H);for(let h=1;h<H;h++){let a=0,b=0;for(let i=0;i<N;i++){const p=2*Math.PI*h*i/N;a+=x[i]*Math.cos(p);b+=x[i]*Math.sin(p)}re[h]=a*2/N;im[h]=b*2/N}return C.createPeriodicWave(re,im)}
+const fire=r=>30+r/15000*165;// explosions par seconde : ~46 au ralenti, ~185 à la zone rouge
 export function graph(C,dest){
-  const out=C.createGain();out.gain.value=0;const n=64,re=new Float32Array(n),im=new Float32Array(n);
-  // fondamentale = un cycle moteur (2 tours) ; les explosions tombent sur les multiples de 4.
-  // Beaucoup d'harmoniques hautes : un haut-parleur de téléphone ne rend presque rien sous 300 Hz.
-  for(let i=1;i<n;i++)im[i]=(i%4===0?1:i%2===0?.30:.12)/Math.pow(i/4,.55)*(i%3?1:.75);
-  const w=C.createPeriodicWave(re,im),sh=C.createWaveShaper(),cv=new Float32Array(2048);for(let i=0;i<2048;i++){const x=i/1023.5-1;cv[i]=Math.tanh(x*3.4+.25)-.24}sh.curve=cv;sh.oversample='2x';
-  const pk=C.createBiquadFilter();pk.type='peaking';pk.frequency.value=620;pk.Q.value=.8;pk.gain.value=7;
-  const p2=C.createBiquadFilter();p2.type='peaking';p2.frequency.value=1700;p2.Q.value=.9;p2.gain.value=5;
-  const lp=C.createBiquadFilter();lp.type='lowpass';lp.Q.value=.8;const hp=C.createBiquadFilter();hp.type='highpass';hp.frequency.value=40;
-  const osc=[-8,7].map(d=>{const o=C.createOscillator(),g=C.createGain();o.setPeriodicWave(w);o.detune.value=d;g.gain.value=.42;o.connect(g);g.connect(sh);o.start();return o});
-  const b=C.createBuffer(1,C.sampleRate*2,C.sampleRate),x=b.getChannelData(0);for(let i=0;i<x.length;i++)x[i]=Math.random()*2-1;
-  const nz=C.createBufferSource(),bp=C.createBiquadFilter(),ng=C.createGain();nz.buffer=b;nz.loop=true;bp.type='bandpass';bp.frequency.value=1500;bp.Q.value=.6;ng.gain.value=.03;nz.connect(bp);bp.connect(ng);ng.connect(out);nz.start();
-  const gate=C.createGain();sh.connect(pk);pk.connect(p2);p2.connect(lp);lp.connect(hp);hp.connect(gate);gate.connect(out);
-  const c=C.createDynamicsCompressor();c.threshold.value=-14;c.ratio.value=5;out.connect(c);c.connect(dest);
-  return{out,gate,osc,lp,ng,noise:b,dest:c};
-}
-export function tune(C,G,r,load){const t=C.currentTime;for(const o of G.osc)o.frequency.setTargetAtTime(r/120,t,.03);G.lp.frequency.setTargetAtTime(1500+r*.36+load*2200,t,.05);G.ng.gain.setTargetAtTime(.02+r/14000*.07,t,.08)}
-const LEVEL=.38;
+  const F=(type,f,q=.7,g=0)=>{const n=C.createBiquadFilter();n.type=type;n.frequency.value=f;n.Q.value=q;n.gain.value=g;return n},A=v=>{const n=C.createGain();n.gain.value=v;return n};
+  const out=A(0),src=A(1),w=pulses(C),osc=[[0,1.0],[-9,.55]].map(([d,v])=>{const o=C.createOscillator(),g=A(v);o.setPeriodicWave(w);o.detune.value=d;o.connect(g);g.connect(src);o.start();return o});
+  // souffle d'échappement, haché par les explosions
+  const b=C.createBuffer(1,C.sampleRate*2,C.sampleRate),x=b.getChannelData(0);let l=0;for(let i=0;i<x.length;i++){l+=(Math.random()*2-1-l)*.22;x[i]=l*2.4}
+  const nz=C.createBufferSource();nz.buffer=b;nz.loop=true;const ng=A(0),nm=A(.55);nz.connect(ng);src.connect(nm);nm.connect(ng.gain);nz.start();const bank=A(1);src.connect(bank);ng.connect(bank);
+  const mix=A(1);for(const [f,q,g] of[[72,1.1,1.5],[135,1.3,1.35],[235,1.6,.95],[390,1.8,.8],[640,1.8,.45],[1050,1.5,.12]]){const n=F('bandpass',f,q),v=A(g);bank.connect(n);n.connect(v);v.connect(mix)}
+  const drive=A(.8),sh=C.createWaveShaper(),cv=new Float32Array(2048);for(let i=0;i<2048;i++){const t=i/1023.5-1;cv[i]=Math.tanh(t*2.2)}sh.curve=cv;sh.oversample='2x';
+  const lp=F('lowpass',900,.6),l2=F('lowpass',2600,.5),hp=F('highpass',34),gate=A(1);mix.connect(drive);drive.connect(sh);sh.connect(lp);lp.connect(l2);l2.connect(hp);hp.connect(gate);gate.connect(out);
+  // irrégularité lente : le ralenti « boite » un peu
+  const lo=C.createOscillator(),lg=A(14);lo.frequency.value=5.3;lo.connect(lg);for(const o of osc)lg.connect(o.detune);lo.start();
+  const c=C.createDynamicsCompressor();c.threshold.value=-16;c.ratio.value=4;c.attack.value=.004;out.connect(c);c.connect(dest);
+  return{out,gate,osc,lp,drive,lg,noise:b,dest:c}}
+export function tune(C,G,r,load){const t=C.currentTime,k=Math.min(1,r/15000);for(const o of G.osc)o.frequency.setTargetAtTime(fire(r)/4,t,.04);G.lp.frequency.setTargetAtTime(520+k*650+load*380,t,.06);G.drive.gain.setTargetAtTime(.75+k*.55+load*.5,t,.06);G.lg.gain.setTargetAtTime(26*(1-k)+4,t,.1)}
+const LEVEL=.55;
 // iPhone : sans cela, le bouton silencieux coupe aussi le son du site
 function unlock(){
   try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
@@ -32,7 +35,7 @@ export function toggle(v=!on){
   on=v;if(G){const g=G.out.gain,t=C.currentTime;g.cancelScheduledValues(t);g.setTargetAtTime(v?LEVEL:0,t,v?.08:.18)}return on}
 export const isOn=()=>on;
 export function rev(r,load=.5){if(C&&on)tune(C,G,r,load)}
-// passage de rapport : coupure d'allumage puis claquement, d'autant plus fort que ça va vite
-export function clunk(a){if(!C||!on)return;const t=C.currentTime,g=G.gate.gain;g.cancelScheduledValues(t);g.setValueAtTime(1,t);g.linearRampToValueAtTime(1-.92*Math.min(1,.35+a),t+.012);g.setValueAtTime(1-.92*Math.min(1,.35+a),t+.05+a*.03);g.linearRampToValueAtTime(1,t+.10+a*.05);
-  const s=C.createBufferSource(),f=C.createBiquadFilter(),e=C.createGain();s.buffer=G.noise;f.type='bandpass';f.frequency.value=900;f.Q.value=.7;e.gain.setValueAtTime(.0001,t);e.gain.linearRampToValueAtTime(.18+a*.8,t+.045);e.gain.exponentialRampToValueAtTime(.0001,t+.16+a*.12);s.connect(f);f.connect(e);e.connect(G.out);s.start(t,Math.random());s.stop(t+.35);
-  const o=C.createOscillator(),h=C.createGain();o.frequency.setValueAtTime(190,t+.03);o.frequency.exponentialRampToValueAtTime(55,t+.16);h.gain.setValueAtTime(.0001,t);h.gain.linearRampToValueAtTime(.25+a*.6,t+.04);h.gain.exponentialRampToValueAtTime(.0001,t+.22);o.connect(h);h.connect(G.out);o.start(t);o.stop(t+.25)}
+// passage de rapport : coupure d'allumage de durée fixe, puis choc sourd
+export function clunk(a){if(!C||!on)return;const t=C.currentTime,g=G.gate.gain,d=1-.55-.35*Math.min(1,a);g.cancelScheduledValues(t);g.setValueAtTime(1,t);g.linearRampToValueAtTime(d,t+.02);g.setValueAtTime(d,t+.15);g.linearRampToValueAtTime(1,t+.30);
+  const o=C.createOscillator(),h=C.createGain();o.frequency.setValueAtTime(120,t+.10);o.frequency.exponentialRampToValueAtTime(42,t+.34);h.gain.setValueAtTime(.0001,t);h.gain.setValueAtTime(.0001,t+.10);h.gain.linearRampToValueAtTime(.3+a*.6,t+.125);h.gain.exponentialRampToValueAtTime(.0001,t+.5);o.connect(h);h.connect(G.out);o.start(t+.1);o.stop(t+.55);
+  const s=C.createBufferSource(),f=C.createBiquadFilter(),e=C.createGain();s.buffer=G.noise;f.type='lowpass';f.frequency.value=700;e.gain.setValueAtTime(.0001,t+.10);e.gain.linearRampToValueAtTime(.12+a*.5,t+.12);e.gain.exponentialRampToValueAtTime(.0001,t+.36);s.connect(f);f.connect(e);e.connect(G.out);s.start(t+.1,Math.random());s.stop(t+.45)}

@@ -64,14 +64,14 @@ const calc=()=>{const y=scrollY,max=root.scrollHeight-H;let i=0;while(i<tops.len
 // fraction de la scène où elle reste seule à l'écran (avant que la suivante n'arrive)
 S.hold=i=>{const h=(i<tops.length-1?tops[i+1]:root.scrollHeight)-tops[i];return clamp((h-H)/h)};
 /* boîte : [position, rapport]. Le circuit a son propre départ arrêté, de la première à la sixième. */
-const box=()=>{const c=I.cir,h=S.hold(c);return[[-1,0],[I.moi-.24,1],[I.dem-.24,2],[I.pro-.24,3],...(NP>3?[[I.pro+Math.ceil(NP/2)-.24,4]]:[]),[c-.14,1],...[1,2,3,4,5].map(i=>[c+h*(.03+i*.155),i+1]),[c+h+(1-h)*.55,0]]};
-let lastY=scrollY,lastT=performance.now(),slot=-1,B=[],kick=0,kv=0,moved=[],pro=null;
+const box=()=>{const c=I.cir,h=S.hold(c);return[[-1,0],[I.moi-.24,1],[I.dem-.24,2],[I.pro-.24,3],...(NP>3?[[I.pro+Math.ceil(NP/2)-.24,4]]:[]),[c-.14,1],...[1,2,3,4,5].map(i=>[c+h*(.02+i*.163),i+1]),[c+h+(1-h)*.55,0]]};
+let lastY=scrollY,lastT=performance.now(),slot=-1,B=[],kick=0,hits=[],drop=0,moved=[],pro=null;
 S.kick=0;S.run=0;S.rpmN=0;
 const re=()=>{measure();S.s=calc();B=box()};re();S.sm=S.s;drawGauge();
 let gw=innerWidth,gh=innerHeight;addEventListener('resize',()=>{re();if(innerWidth!==gw||Math.abs(innerHeight-gh)>120){gw=innerWidth;gh=innerHeight;drawGauge();S.relayout?.()}});new ResizeObserver(re).observe(document.body);
 addEventListener('scroll',()=>{S.s=calc()},{passive:true});
 // à-coup : force selon la vitesse de défilement au moment du passage
-function shift(from,to){const v=Math.abs(S.v),a=clamp(.10+Math.pow(v/3.2,1.15)*.9,.10,1),up=to>from;S.last={from,to,a,v};S.blip=up?0:Math.max(S.blip,.25+a*.4);clunk(a);if(!calm)kv+=(up?1:-1)*(3+a*30);
+function shift(from,to){const v=Math.abs(S.v),a=clamp(.24+Math.pow(v/3,1.1)*.76,.24,1),up=to>from;S.last={from,to,a,v};if(up){S.blip=0;drop=.55}else S.blip=Math.max(S.blip,.25+a*.35);clunk(a);if(!calm)hits.push({t:0,a:a*(up?1:-1)});
   if(to){const g=$('gear');g.style.setProperty('--p',(1+a*.22).toFixed(2));g.classList.remove('hit');void g.offsetWidth;g.classList.add('hit')}}
 function tick(t){requestAnimationFrame(tick);const dt=Math.min(.05,(t-lastT)/1000||.016);lastT=t;
   const vy=(scrollY-lastY)/H/dt;lastY=scrollY;S.v+=(vy-S.v)*(1-Math.exp(-dt*9));
@@ -81,14 +81,16 @@ function tick(t){requestAnimationFrame(tick);const dt=Math.min(.05,(t-lastT)/100
   const sc=S.s<I.moi-.24?0:S.s<I.dem-.24?1:S.s<I.pro-.24?2:S.s<I.cir-.14?3:S.s<I.fin-.12?4:5;if(sc!==pro){pro=sc;document.body.classList.toggle('fin',sc===5);[...$('gears').querySelectorAll('a')].forEach((a,j)=>j===sc?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'))}
   // régime : monte dans chaque rapport, retombe au passage du suivant
   const lo=B[g][0],hi=B[g+1]?.[0]??lo+1,k=clamp((S.s-lo)/(hi-lo));S.blip*=Math.exp(-dt*3.2);
-  let want=B[g][1]===0?1500:4200+k*6300;want+=Math.min(4200,Math.abs(S.v)*2100)+S.blip*8500;want=Math.min(14700,want);if(S.cut>.5)want=0;
-  S.rpm+=(want-S.rpm)*(1-Math.exp(-dt*(want>S.rpm?7:5)));const jit=S.cut>.5?0:Math.sin(t*.021)*45+Math.sin(t*.047)*30;rev(Math.max(60,S.rpm+jit),clamp(Math.abs(S.v)*.5+S.blip));
+  let want=B[g][1]===0?1500:3000+Math.pow(k,.85)*10200+Math.min(1000,Math.abs(S.v)*500);want+=S.blip*8500;want=Math.min(14300,want);
+  // après une montée de rapport, le régime tombe franchement pendant un temps fixe, même en défilant vite
+  if(drop>0){drop-=dt;want=Math.min(want,3000)}if(S.cut>.5)want=0;
+  S.rpm+=(want-S.rpm)*(1-Math.exp(-dt*(want>S.rpm?4.5:drop>0?9:5)));const jit=S.cut>.5?0:Math.sin(t*.021)*45+Math.sin(t*.047)*30;rev(Math.max(60,S.rpm+jit),clamp(Math.abs(S.v)*.5+S.blip));
   const sweep=S.ign<1&&S.ign>0?Math.sin(Math.PI*clamp(S.ign))*15000:0;setGauge(Math.max(sweep,S.rpm+jit));
   // vibrations : fortes au ralenti, plus serrées en montant
   S.run+=((isOn()&&S.cut<.5?1:0)-S.run)*(1-Math.exp(-dt*6));S.rpmN=clamp(S.rpm/14000);
-  // ressort amorti de l'à-coup
-  for(let q=0;q<2;q++){const d=dt/2;kv+=(-900*kick-30*kv)*d;kick+=kv*d}S.kick=kick;
-  const live=Math.abs(kick)>.0015||Math.abs(kv)>.05;if(live){const i=Math.floor(S.s);const el=[secs[i],secs[i+1]].filter(Boolean).map(s=>s.querySelector('.pin'));el.push($('gauge'));for(const e of moved)if(!el.includes(e)){e.style.translate=e.style.scale=''}moved=el;const V=Math.min(H,900);for(const e of el){e.style.translate=`0 ${(-kick*V*.115).toFixed(1)}px`;e.style.scale=(1+Math.abs(kick)*.045).toFixed(4)}}
+  // à-coup : durée fixe d'environ 1,2 s, seule la force dépend de la vitesse de défilement
+  kick=0;for(const q of hits){q.t+=dt;kick+=q.a*(1-Math.exp(-q.t/.055))*Math.exp(-q.t/.36)*Math.cos(q.t*8.6)*1.35}hits=hits.filter(q=>q.t<1.5);kick=clamp(kick,-1.1,1.1);S.kick=kick;
+  const live=hits.length>0;if(live){const i=Math.floor(S.s);const el=[secs[i],secs[i+1]].filter(Boolean).map(s=>s.querySelector('.pin'));el.push($('gauge'),$('gl'),$('bar'));for(const e of moved)if(!el.includes(e)){e.style.translate=e.style.scale=''}moved=el;const V=Math.min(H,900);for(const e of el){e.style.translate=`0 ${(-kick*V*.085).toFixed(1)}px`;e.style.scale=(1+Math.abs(kick)*.05).toFixed(4)}}
   else if(moved.length){for(const e of moved)e.style.translate=e.style.scale='';moved=[]}
   document.body.classList.toggle('past',S.s>.45);document.body.classList.toggle('pro',S.s>I.pro-.35&&S.s<I.cir+.05);
   // teinte du compteur selon le fond qui occupe le milieu de l'écran
