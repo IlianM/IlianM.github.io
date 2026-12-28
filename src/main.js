@@ -1,5 +1,5 @@
 import {TXT,LANGS} from './i18n.js';
-import {toggle,isOn,rev} from './sound.js';
+import {toggle,isOn,rev,clunk} from './sound.js';
 const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const root=document.documentElement;root.classList.add('js');
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -28,8 +28,8 @@ $('links').append(...[data.cv&&link(data.cv,'cv'),data.liens.github&&Object.assi
 for(const k in LANGS){const b=el('button','',LANGS[k]);b.type='button';b.lang=k;b.onclick=()=>setLang(k);b.dataset.l=k;$('lang').append(b)}
 
 const secs=[...document.querySelectorAll('main section')],NP=P.length,I={moi:1,dem:2,pro:3,cir:3+NP,fin:4+NP};
-const gearOf=i=>i<3?i:i<I.cir?3:i===I.cir?4:5,first=[0,1,2,3,I.cir,I.fin];
-'N12345'.split('').forEach((g,i)=>{const li=el('li'),a=el('a');a.href='#'+secs[first[i]].id;a.append(el('i','',g),el('span'));a.onclick=()=>menu(false);li.append(a);$('gears').append(li)});
+const first=[0,1,2,3,I.cir,I.fin];
+first.forEach((_,i)=>{const li=el('li'),a=el('a');a.href='#'+secs[first[i]].id;a.append(el('span'));a.onclick=()=>menu(false);li.append(a);$('gears').append(li)});
 const menu=v=>{$('gears').hidden=!v;$('tach').setAttribute('aria-expanded',v)};$('tach').onclick=()=>menu($('gears').hidden);
 addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});addEventListener('pointerdown',e=>{if(!e.target.closest('#nav'))menu(false)});
 
@@ -44,10 +44,17 @@ function setLang(l){lang=l;store.set('lang',l);const t=TXT[l];root.lang=l==='zh'
   [...$('gears').children].forEach((li,i)=>li.querySelector('span').textContent=t.scenes[i]);$('tach').setAttribute('aria-label',t.menu);$('snd').setAttribute('aria-label',t.son);
   for(const b of $('lang').children)b.setAttribute('aria-pressed',b.dataset.l===l);$('go').textContent=isOn()?t.stop:t.go;$('cut').textContent=cut?t.remettre:t.couper;S.relayout?.()}
 
-/* ---------- compte-tours ---------- */
-const A=k=>(150+k*240)*Math.PI/180,pt=(k,r)=>(60+Math.cos(A(k))*r).toFixed(1)+' '+(58+Math.sin(A(k))*r).toFixed(1);
-{let h='';for(let i=0;i<=15;i++){const k=i/15;h+=`<path d="M${pt(k,54)}L${pt(k,i%3?48:43)}" stroke="${i>12?'#ff2b3f':'currentColor'}" stroke-width="${i%3?1.6:3}"/>`;if(i%3===0)h+=`<text x="${pt(k,34).split(' ')[0]}" y="${+pt(k,34).split(' ')[1]+4}">${i}</text>`}
-$('dial').innerHTML=h+'<path id="ndl" d="M60 58L108 58" stroke="#ff2b3f" stroke-width="3.500" stroke-linecap="round"/><circle cx="60" cy="58" r="5" fill="currentColor"/><text class="g" x="60" y="101" id="gr">N</text>'}
+/* ---------- compteur géant en fond ----------
+   Deux dessins fixes superposés (éteint, allumé). Seule la fenêtre de la partie allumée glisse :
+   le navigateur ne redessine rien, même en plein écran. */
+const RM=15,gauge={w:1,x0:0,x1:1};
+function drawGauge(){const W=innerWidth,Hh=$('gl').clientHeight||innerHeight,V=innerHeight,port=W<V,n=port?45:75,x0=W*(port?.05:.045),x1=W*(port?.95:.955),st=(x1-x0)/n,base=V*(port?.485:.735),h0=V*(port?.045:.07),h1=V*(port?.27:.50),sk=port?.10:.16;
+  const top=k=>base-h0-(h1-h0)*Math.pow(k,.62),col=k=>k>12.5/RM?'var(--gr)':'currentColor';let seg='',num='';
+  for(let i=0;i<n;i++){const a=i/n,xa=x0+i*st,xb=xa+st*(port?.66:.70),t=top(a),u=top(a+.7/n),s=(base-t)*sk;seg+=`<path d="M${xa.toFixed(1)} ${base.toFixed(1)}L${(xa+s).toFixed(1)} ${t.toFixed(1)}L${(xb+s).toFixed(1)} ${u.toFixed(1)}L${xb.toFixed(1)} ${base.toFixed(1)}Z" fill="${col(a+.5/n)}"/>`}
+  const fs=port?W*.062:Math.min(W*.032,V*.06);for(let r=0;r<=RM;r+=port?3:1){const k=r/RM,t=top(k),x=x0+k*(x1-x0)+(base-t)*sk;num+=`<text x="${Math.min(W-fs*.6,x).toFixed(1)}" y="${(t-fs*.35).toFixed(1)}" font-size="${fs.toFixed(1)}" fill="${r>12?'var(--gr)':'currentColor'}">${r}</text>`}
+  const sv=c=>`<svg width="${W}" height="${V}" aria-hidden="true">${c}</svg>`;$('gOff').innerHTML=sv(seg);$('gOnIn').innerHTML=sv(seg);$('gNum').innerHTML=sv(num);
+  Object.assign(gauge,{W,x0,x1,s0:h0*sk,s1:h1*sk,top,base,sk});shown=-1}
+let shown=-1;const setGauge=r=>{const k=clamp(r/RM/1000),x=gauge.x0+k*(gauge.x1-gauge.x0)+(k>0?(gauge.base-gauge.top(k))*gauge.sk*.55:0)-gauge.W;if(Math.abs(x-shown)<.3)return;shown=x;$('gOn').style.transform=`translate3d(${x.toFixed(1)}px,0,0)`;$('gOnIn').style.transform=`translate3d(${(-x).toFixed(1)}px,0,0)`};
 
 /* ---------- défilement ---------- */
 export const S={s:0,sm:0,v:0,rpm:1400,blip:0,ign:0,cut:0,calm,I,NP,P,tags,secs,wake:()=>{}};
@@ -56,21 +63,36 @@ const measure=()=>{H=innerHeight;tops=secs.map(s=>s.offsetTop+(s.offsetParent===
 const calc=()=>{const y=scrollY,max=root.scrollHeight-H;let i=0;while(i<tops.length-1&&y>=tops[i+1])i++;const a=tops[i],b=i<tops.length-1?tops[i+1]:Math.max(a+1,max+1);return i+clamp((y-a)/(b-a))*(i<tops.length-1?1:.999)};
 // fraction de la scène où elle reste seule à l'écran (avant que la suivante n'arrive)
 S.hold=i=>{const h=(i<tops.length-1?tops[i+1]:root.scrollHeight)-tops[i];return clamp((h-H)/h)};
-let lastY=scrollY,lastT=performance.now(),gear=-1,needle=0;
-measure();S.s=S.sm=calc();
-addEventListener('resize',()=>{measure();S.s=calc();S.relayout?.()});new ResizeObserver(()=>{measure();S.s=calc()}).observe(document.body);
+/* boîte : [position, rapport]. Le circuit a son propre départ arrêté, de la première à la sixième. */
+const box=()=>{const c=I.cir,h=S.hold(c);return[[-1,0],[I.moi-.24,1],[I.dem-.24,2],[I.pro-.24,3],...(NP>3?[[I.pro+Math.ceil(NP/2)-.24,4]]:[]),[c-.14,1],...[1,2,3,4,5].map(i=>[c+h*(.03+i*.155),i+1]),[c+h+(1-h)*.55,0]]};
+let lastY=scrollY,lastT=performance.now(),slot=-1,B=[],kick=0,kv=0,moved=[],pro=null;
+S.kick=0;S.run=0;S.rpmN=0;
+const re=()=>{measure();S.s=calc();B=box()};re();S.sm=S.s;drawGauge();
+let gw=innerWidth,gh=innerHeight;addEventListener('resize',()=>{re();if(innerWidth!==gw||Math.abs(innerHeight-gh)>120){gw=innerWidth;gh=innerHeight;drawGauge();S.relayout?.()}});new ResizeObserver(re).observe(document.body);
 addEventListener('scroll',()=>{S.s=calc()},{passive:true});
+// à-coup : force selon la vitesse de défilement au moment du passage
+function shift(from,to){const v=Math.abs(S.v),a=clamp(.10+Math.pow(v/3.2,1.15)*.9,.10,1),up=to>from;S.last={from,to,a,v};S.blip=up?0:Math.max(S.blip,.25+a*.4);clunk(a);if(!calm)kv+=(up?1:-1)*(3+a*30);
+  if(to){const g=$('gear');g.style.setProperty('--p',(1+a*.22).toFixed(2));g.classList.remove('hit');void g.offsetWidth;g.classList.add('hit')}}
 function tick(t){requestAnimationFrame(tick);const dt=Math.min(.05,(t-lastT)/1000||.016);lastT=t;
   const vy=(scrollY-lastY)/H/dt;lastY=scrollY;S.v+=(vy-S.v)*(1-Math.exp(-dt*9));
   S.sm+=(S.s-S.sm)*(calm?1:1-Math.exp(-dt*7.5));if(Math.abs(S.s-S.sm)>2.5)S.sm=S.s-Math.sign(S.s-S.sm)*2.5;
-  const i=Math.floor(S.s+.001),g=gearOf(Math.min(secs.length-1,Math.round(S.s-.12)<0?0:Math.floor(S.s+.22)));
+  let g=0;while(g<B.length-1&&S.s>=B[g+1][0])g++;
+  if(g!==slot){const to=B[g][1];if(slot>=0&&to&&Math.abs(g-slot)<=2)shift(B[slot][1],to);slot=g;$('gear').textContent='N123456'[to]}
+  const sc=S.s<I.moi-.24?0:S.s<I.dem-.24?1:S.s<I.pro-.24?2:S.s<I.cir-.14?3:S.s<I.fin-.12?4:5;if(sc!==pro){pro=sc;document.body.classList.toggle('fin',sc===5);[...$('gears').querySelectorAll('a')].forEach((a,j)=>j===sc?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'))}
   // régime : monte dans chaque rapport, retombe au passage du suivant
-  const lo=first[g],hi=first[g+1]??lo+1,k=clamp((S.s+.22-lo)/(hi-lo));S.blip*=Math.exp(-dt*3.2);
-  let want=g===0&&S.s<.02?1400:2600+k*6200;want+=Math.min(5200,Math.abs(S.v)*2300)+S.blip*9500;if(S.cut>.5)want=0;want=Math.min(14600,want);
-  S.rpm+=(want-S.rpm)*(1-Math.exp(-dt*(want>S.rpm?7:4)));const jit=S.cut>.5?0:Math.sin(t*.021)*45+Math.sin(t*.047)*30;rev(Math.max(60,S.rpm+jit),clamp(Math.abs(S.v)*.5+S.blip));
-  const sweep=S.ign<1&&S.ign>0?Math.sin(Math.PI*clamp(S.ign)):0;needle=Math.max(sweep,(S.rpm+jit)/15000);$('ndl').setAttribute('transform',`rotate(${150+needle*240} 60 58)`);
-  if(g!==gear){gear=g;$('gr').textContent='N12345'[g];[...$('gears').querySelectorAll('a')].forEach((a,j)=>j===g?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'))}
+  const lo=B[g][0],hi=B[g+1]?.[0]??lo+1,k=clamp((S.s-lo)/(hi-lo));S.blip*=Math.exp(-dt*3.2);
+  let want=B[g][1]===0?1500:4200+k*6300;want+=Math.min(4200,Math.abs(S.v)*2100)+S.blip*8500;want=Math.min(14700,want);if(S.cut>.5)want=0;
+  S.rpm+=(want-S.rpm)*(1-Math.exp(-dt*(want>S.rpm?7:5)));const jit=S.cut>.5?0:Math.sin(t*.021)*45+Math.sin(t*.047)*30;rev(Math.max(60,S.rpm+jit),clamp(Math.abs(S.v)*.5+S.blip));
+  const sweep=S.ign<1&&S.ign>0?Math.sin(Math.PI*clamp(S.ign))*15000:0;setGauge(Math.max(sweep,S.rpm+jit));
+  // vibrations : fortes au ralenti, plus serrées en montant
+  S.run+=((isOn()&&S.cut<.5?1:0)-S.run)*(1-Math.exp(-dt*6));S.rpmN=clamp(S.rpm/14000);
+  // ressort amorti de l'à-coup
+  for(let q=0;q<2;q++){const d=dt/2;kv+=(-900*kick-30*kv)*d;kick+=kv*d}S.kick=kick;
+  const live=Math.abs(kick)>.0015||Math.abs(kv)>.05;if(live){const i=Math.floor(S.s);const el=[secs[i],secs[i+1]].filter(Boolean).map(s=>s.querySelector('.pin'));el.push($('gauge'));for(const e of moved)if(!el.includes(e)){e.style.translate=e.style.scale=''}moved=el;const V=Math.min(H,900);for(const e of el){e.style.translate=`0 ${(-kick*V*.115).toFixed(1)}px`;e.style.scale=(1+Math.abs(kick)*.045).toFixed(4)}}
+  else if(moved.length){for(const e of moved)e.style.translate=e.style.scale='';moved=[]}
   document.body.classList.toggle('past',S.s>.45);document.body.classList.toggle('pro',S.s>I.pro-.35&&S.s<I.cir+.05);
+  // teinte du compteur selon le fond qui occupe le milieu de l'écran
+  const y=scrollY+H*.5;let z=0;while(z<tops.length-1&&y>=tops[z+1])z++;const bg=secs[z].dataset.bg;if($('gauge').dataset.on!==bg)$('gauge').dataset.on=bg;
   secs.forEach((s,j)=>{if(s.classList.contains('p')){const h=S.hold(j);s.querySelector('.c').classList.toggle('in',S.s>j-.22*(1-h)-.12&&S.s<j+h+(1-h)*.55)}});
   const c=(S.s-I.cir)/S.hold(I.cir)*4,st=S.s>I.cir-.06&&S.s<I.cir+S.hold(I.cir)+.06?clamp(Math.floor(c),0,3):-1;[...$('steps').children].forEach((e,j)=>e.classList.toggle('in',j===st));
   $('tags').classList.toggle('on',S.s>I.dem+S.hold(I.dem)*.45&&S.s<I.dem+S.hold(I.dem)+.12);
@@ -78,9 +100,9 @@ function tick(t){requestAnimationFrame(tick);const dt=Math.min(.05,(t-lastT)/100
 requestAnimationFrame(tick);
 
 /* ---------- moteur, contact ---------- */
-const ui=()=>{const o=isOn();$('snd').setAttribute('aria-pressed',o);$('go').textContent=TXT[lang][o?'stop':'go']};
-$('snd').onclick=()=>{if(toggle())S.blip=.7;ui()};$('go').onclick=()=>{if(toggle())S.blip=1;ui();S.wake()};
-$('cut').onclick=()=>{cut=!cut;S.cut=cut?1:0;if(!cut)S.blip=1;$('cut').textContent=TXT[lang][cut?'remettre':'couper'];S.wake()};
+const ui=()=>{const o=isOn();document.body.classList.toggle('run',o&&!cut);$('snd').setAttribute('aria-pressed',o);$('go').textContent=TXT[lang][o?'stop':'go']};
+$('snd').onclick=()=>{if(cut){$('cut').click();if(isOn())return}if(toggle())S.blip=.7;ui()};$('go').onclick=()=>{if(cut)$('cut').click();if(toggle())S.blip=1;ui();S.wake()};
+let was=false;$('cut').onclick=()=>{cut=!cut;S.cut=cut?1:0;if(cut){was=isOn();toggle(false)}else{S.blip=1;if(was)toggle(true)}ui();$('cut').textContent=TXT[lang][cut?'remettre':'couper'];S.wake()};
 setLang(lang);
 requestAnimationFrame(()=>root.classList.add('on'));
 

@@ -4,16 +4,16 @@ const PI=Math.PI,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),clamp=(x,a=0,b=1)=>Math.m
 
 export async function start(S,cv){
   const {I,NP,P,calm}=S;
-  const coarse=matchMedia('(pointer:coarse)').matches,low=coarse&&((navigator.deviceMemory||4)<4||(navigator.hardwareConcurrency||4)<=4);
+  const coarse=matchMedia('(pointer:coarse)').matches,low=(navigator.deviceMemory||8)<3;
   const R=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:true,powerPreference:'high-performance'});
   R.toneMapping=T.ACESFilmicToneMapping;R.shadowMap.enabled=true;R.shadowMap.type=T.PCFShadowMap;
   try{await Promise.race([document.fonts.load('italic 800 40px BC','ILIAN27'),new Promise(r=>setTimeout(r,2500))])}catch(e){}
   const sc=new T.Scene(),cam=new T.PerspectiveCamera(30,1,.05,160);sc.environment=studio(R);
-  const B=makeBike({low:coarse,tex:low?1024:2048,simple:low}),root=B.root;sc.add(root);
+  const B=makeBike({low,tex:Math.min(R.capabilities.maxTextureSize,low?1536:coarse?3072:4096),simple:low}),root=B.root;sc.add(root);
   const tilt=new T.Group();sc.add(tilt);tilt.add(root);// inclinaison en virage
 
   /* lumières */
-  const key=new T.DirectionalLight(0xffffff,2.2);key.castShadow=true;key.shadow.mapSize.setScalar(low?1024:2048);Object.assign(key.shadow.camera,{left:-1.7,right:1.7,top:1.9,bottom:-1.7,near:.5,far:12});key.shadow.bias=-.0006;key.shadow.normalBias=.014;sc.add(key,key.target);
+  const key=new T.DirectionalLight(0xffffff,2.2);key.castShadow=true;key.shadow.mapSize.setScalar(low?1024:coarse?2048:4096);key.shadow.radius=2.4;Object.assign(key.shadow.camera,{left:-1.7,right:1.7,top:1.9,bottom:-1.7,near:.5,far:12});key.shadow.bias=-.0006;key.shadow.normalBias=.014;sc.add(key,key.target);
   const rimA=new T.DirectionalLight(0xffffff,0),rimB=new T.DirectionalLight(0xff3040,0);sc.add(rimA,rimB,rimA.target,rimB.target);
   const floor=new T.Mesh(new T.PlaneGeometry(9,9),new T.ShadowMaterial({opacity:.32}));floor.rotation.x=-PI/2;floor.receiveShadow=true;sc.add(floor);
 
@@ -62,11 +62,19 @@ export async function start(S,cv){
     [0,[142,2,3.2,1.6,.05,.52,0,.22,.0]],[.5,[92,4,2.4,1.6,0,.54,0,.08,0]],[1,[-22,2,3.3,2.15,0,.50,0,.0,-.045]],[1+h1,[24,5,3.3,2.15,0,.50,0,.0,-.045]],[2,[30,12,3.6,2.5,0,.56,0,.12,-.05]],[2+h2,[42,14,3.8,2.8,0,.56,0,.155,-.05]]];
     CK.push([I.pro-.03,[0,0,.1,PH,0,.5,0,0,0]],[I.cir-1+S.hold(I.cir-1),[0,0,.1,PH,0,.5,0,0,0]])}
   const ck=s=>{let i=0;while(i<CK.length-1&&s>=CK[i+1][0])i++;const [a,A]=CK[i],[b,Q]=CK[Math.min(CK.length-1,i+1)],k=b>a?ss(a,b,s):0;return A.map((v,j)=>mix(v,Q[j],k))};
-  const tan=()=>Math.tan(cam.fov*D/2),dist=(w,h)=>Math.max(h/2/tan(),w/2/tan()/cam.aspect);
+  const tan=()=>Math.tan(15*D),dist=(w,h)=>Math.max(h/2/tan(),w/2/tan()/cam.aspect);
   function camState(s,time){const [az,el,w,h,x,y,z,sx,sy]=ck(s),d=dist(w,h),a=az*D,e=el*D;return{p:V(x+Math.sin(a)*Math.cos(e)*d,y+Math.sin(e)*d,z+Math.cos(a)*Math.cos(e)*d),t:V(x,y,z),sx,sy}}
 
-  let PRmax=Math.min(devicePixelRatio||1,coarse?1.75:2),PRc=PRmax;
-  function resize(){vw=cv.clientWidth;vh=cv.clientHeight;R.setPixelRatio(PRc);R.setSize(vw,vh,false);cam.aspect=vw/vh;cam.updateProjectionMatrix();layout();camKeys()}
+  // finesse du rendu : on part haut, on ne baisse que si l'appareil ne suit pas, on remonte dès qu'il peut
+  const dpr=devicePixelRatio||1,LV=dpr<1.5?[1,1.25,1.5,1.75,2]:dpr<2.5?[1.4,1.7,2,2.3,2.6]:[1.7,2,2.3,2.6,3];
+  let lv=low?0:dpr<1.5?2:3,probe=0,cap=LV.length-1,PRc=LV[lv];const fit=()=>{const px=cv.clientWidth*cv.clientHeight;while(lv>0&&px*LV[lv]**2>9.5e6)lv--;PRc=LV[lv]};
+  const setLv=v=>{lv=v;fit();R.setPixelRatio(PRc);R.setSize(vw,vh,false)};let win=[],good=0,bad=0,before=0,locked=false,settle=0;
+  function adapt(raw){if(raw>.25||document.hidden)return;if(settle>0){settle-=raw;return}win.push(raw);if(win.length<45)return;const a=win.sort((x,y)=>x-y)[Math.floor(win.length*.6)];win=[];
+    if(before){if(a<before*.88){before=0;probe=0}else if(probe<2&&lv>0){probe++;setLv(lv-1);cap=lv;settle=.4}else{locked=true;setLv(Math.min(LV.length-1,lv+probe));before=0}return}// baisser n'a rien changé : la 3D n'est pas en cause
+    if(a>.0225){good=0;if(++bad>=2&&lv>0&&!locked){bad=0;before=a;probe=1;cap=lv-1;setLv(lv-1);settle=.4}}
+    else{bad=0;if(a<.0185&&++good>=3&&lv<cap){good=0;setLv(lv+1);settle=.4}}}
+  S.pr=()=>PRc;
+  function resize(){vw=cv.clientWidth;vh=cv.clientHeight;fit();R.setPixelRatio(PRc);R.setSize(vw,vh,false);cam.aspect=vw/vh;cam.updateProjectionMatrix();layout();camKeys()}
   S.relayout=resize;resize();
 
   const ptr={x:0,y:0,sx:0,sy:0};if(!coarse)addEventListener('pointermove',e=>{ptr.x=e.clientX/innerWidth*2-1;ptr.y=e.clientY/innerHeight*2-1},{passive:true});
@@ -77,14 +85,14 @@ export async function start(S,cv){
 
   const vv=V(),up=V(0,1,0);let last=performance.now(),dist0=0,cutK=0,ft=0,fn=0,lean=0;const cp=V(),ct=V();
   const t0=performance.now();
-  function frame(now,force){const dt=Math.min(.05,(now-last)/1000||.016);last=now;const t=now/1000,s=S.sm;
+  function frame(now,force){const raw=(now-last)/1000||.016,dt=Math.min(.05,raw);last=now;if(!force)adapt(raw);const t=now/1000,s=S.sm;
     if(S.ign<2)S.ign=calm?2:clamp((now-t0-350)/1300,0,2);
     cutK+=((S.cut?1:0)-cutK)*(1-Math.exp(-dt*6));
     /* pièces */
     const hd=I.dem+S.hold(I.dem),ek=ss(I.dem-.25,I.dem+S.hold(I.dem)*.42,s)*(1-ss(hd+.02,I.pro-.05,s));
     names.forEach((n,k)=>{const g=B.parts[n],q=at(KEYS[n],s),idle=calm?0:q.focus*t*.28;g.position.copy(q.p);if(ek>0&&!calm)g.position.y+=Math.sin(t*.9+k*1.7)*.012*ek;g.scale.setScalar(q.s*(hot===n&&ek>.5?1.045:1));g.rotation.set(q.rx,q.ry+idle%(2*PI)*1,0,'XYZ');if(q.focus>.99&&!calm)g.rotation.y=q.ry+Math.sin(t*.35+k)*.55;else if(!calm)g.rotation.y=q.ry+Math.sin(t*.35+k)*.55*clamp(q.focus);
       g.visible=q.p.y>-2.4&&q.p.y<3.4;
-      if(n==='roues'){const k2=clamp(q.focus),a=B.wheels[0].userData.b??=B.wheels[0].position.clone();B.wheels[0].position.set(a.x-.62*k2,a.y,a.z+.16*k2);g.scale.multiplyScalar(1+.28*k2)}
+      if(n==='roues'){const k2=clamp(q.focus),a=B.wheels[0].userData.b??=B.wheels[0].position.clone();B.wheels[0].position.set(a.x-.62*k2,a.y,a.z+.16*k2);g.scale.multiplyScalar(1+(port?.02:.2)*k2)}
       for(const o of g.children)if(o.userData.side){const z=o.userData.side*ek*(port?.50:.60);o.position.z=o.userData.z0??(o.userData.z0=o.position.z);o.position.z=o.userData.z0+z}});
     /* circuit */
     const ch=S.hold(I.cir),cu=clamp((s-I.cir)/ch),onT=s>I.cir-.62*(1-S.hold(I.cir-1));track.visible=onT;let u=0;
@@ -97,6 +105,10 @@ export async function start(S,cv){
       cp.lerp(chase,ci);ct.lerp(look,ci);if(!port)sx=.15*ci;const fi=ss(I.cir+ch*.985,I.fin+.05,s);if(fi>0){const d=dist(port?2.0:3.0,port?2.2:1.7),a=(port?138:144)*D,q=V(Math.sin(a)*d,.10*d+.25,Math.cos(a)*d).applyAxisAngle(up,tilt.rotation.y).add(tilt.position);cp.lerp(q,fi);ct.lerp(tilt.position.clone().add(V(0,.55,0)),fi);sx=mix(sx,port?0:.23,fi);sy=mix(sy,port?-.14:-.05,fi)}}
     ptr.sx+=(ptr.x-ptr.sx)*(1-Math.exp(-dt*3));ptr.sy+=(ptr.y-ptr.sy)*(1-Math.exp(-dt*3));
     if(!calm){vv.subVectors(cp,ct);const r=vv.length(),px=ptr.sx*.06,py=-ptr.sy*.035;vv.applyAxisAngle(up,-px);vv.y+=py*r;cp.copy(ct).add(vv);if(s<1)cp.y+=Math.sin(t*.5)*.012}
+    /* vibration du moteur et à-coup de boîte */
+    const vr=calm?0:S.run*mix(1,.55,S.rpmN),f1=mix(62,118,S.rpmN);root.position.y=vr*Math.sin(t*f1)*.0021;root.position.z=vr*Math.sin(t*f1*1.31)*.0014;root.rotation.z=calm?0:vr*Math.sin(t*f1*.83)*.0011-S.kick*(onT?.16:.10);root.position.x=S.kick*(onT?.55:.16);if(S.run>.01&&!calm)for(const n of names){const g=B.parts[n],m=n==='echap'?1.9:n==='selle'?1.5:n==='carenage'?1.25:.8;g.position.y+=vr*Math.sin(t*f1*1.13+n.length)*.0016*m}
+    vv.subVectors(cp,ct);cp.addScaledVector(vv,S.kick*(onT?.10:.05));if(!calm){cp.y+=vr*Math.sin(t*f1*.9)*.0008*vv.length()}
+    const fv=30+Math.abs(S.kick)*(onT?7:3);if(Math.abs(fv-cam.fov)>.01){cam.fov=fv;cam.updateProjectionMatrix()}
     cam.position.copy(cp);if(cam.position.y<.06&&(s<3||onT))cam.position.y=.06;cam.lookAt(ct);cam.setViewOffset(vw,vh,-sx*vw,sy*vh,vw,vh);
     /* lumière */
     const ig=S.ign,fl=calm?1:ig<.25?0:ig<.33?.8:ig<.42?.1:ig<.5?.9:ig<.56?.25:1,night=1-ss(.35,.95,s),end=ss(I.cir+ch*.98,I.fin+.02,s),dark=Math.max(night,end),on=fl*(1-cutK*end),pw=Math.max(night*on,end*on);
@@ -109,8 +121,6 @@ export async function start(S,cv){
     R.render(sc,cam);
     /* étiquettes du démontage */
     if(ek>.2){const boxes=[];S.tags.forEach(a=>{const g=B.parts[a.dataset.pc];if(!g)return;vv.copy(g.position);const inf=B.info[a.dataset.pc];if(a.dataset.pc==='carenage')vv.z+=.55,vv.y-=.12;if(a.dataset.pc==='roues')vv.x+=.69;if(a.dataset.pc==='echap')vv.x-=.30,vv.y+=.05;vv.project(cam);const w=a.offsetWidth,h=a.offsetHeight;let x=clamp((vv.x+1)/2*vw-w/2,8,vw-w-8),y=(1-vv.y)/2*vh-h/2;for(let k=0;k<12;k++){const q=boxes.find(b=>x<b[0]+b[2]+6&&x+w+6>b[0]&&y<b[1]+b[3]+6&&y+h+6>b[1]);if(!q)break;y=q[1]+q[3]+7}boxes.push([x,y,w,h]);a.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`})}
-    /* qualité adaptative */
-    if(!force){ft+=dt;if(++fn>=70){const a=ft/fn;ft=fn=0;if(a>.0235&&PRc>.8){PRc=Math.max(.8,PRc*.8);R.setPixelRatio(PRc);R.setSize(vw,vh,false)}}}
   }
   S.info=()=>({tris:R.info.render.triangles,calls:R.info.render.calls,s:S.sm});S.frame=frame;
   if(R.compileAsync)try{await R.compileAsync(sc,cam)}catch(e){}

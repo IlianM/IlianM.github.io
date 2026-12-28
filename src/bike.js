@@ -79,7 +79,7 @@ function livery(flip,size){const c=document.createElement('canvas');c.width=size
   // inscriptions
   const word=(t,px,py,h,rot,col,al='center')=>{x.save();x.translate(px,py);x.rotate(rot);x.scale(flip?-1:1,-1);x.font=`italic 800 ${h}px "Barlow Condensed","Arial Narrow",sans-serif`;x.textAlign=al;x.textBaseline='middle';x.fillStyle=col;x.fillText(t,0,0);x.restore()};
   x.save();word('ILIAN',.19,.160,.066,.03,'#fff');word('IM-27',.47,.655,.075,-.03,'#fff');word('27',-.72,.925,.05,.24,'#fff');x.restore();
-  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t}
+  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=16;return t}
 
 export function studio(renderer){ // reflets de studio : longues boîtes à lumière
   const s=new T.Scene(),b=(w,h,p,i,c=0xffffff)=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(i),side:T.DoubleSide}));m.position.set(...p);m.lookAt(0,0,0);s.add(m)};
@@ -222,11 +222,11 @@ export function makeBike({low=false,tex=2048,simple=false}={}){
   /* ===== roues ===== */
   const wheel=(R,w,x,y,rear)=>{const g=new T.Group();g.position.set(x,y,0);part('roues').add(g);g.userData.wheel=true;const add=(q,mt,z=0)=>{const o=new T.Mesh(q,mt);o.castShadow=o.receiveShadow=true;o.position.z=z;g.add(o);return o};const r=.216,h=w/2;
     // pneu : bande de roulement bombée
-    const pr=[];for(let i=0;i<=22;i++){const a=-1+i/11,c=Math.sqrt(1-a*a*.985);pr.push([mix(r+.012,R,Math.pow(c,.72)),a*h*(1-.06*(1-c))])}add(lathe([[r-.004,-h*.78],...pr,[r-.004,h*.78]].reverse(),low?48:84),m.tyre);
+    const pr=[];for(let i=0;i<=22;i++){const a=-1+i/11,c=Math.sqrt(1-a*a*.985);pr.push([mix(r+.012,R,Math.pow(c,.72)),a*h*(1-.06*(1-c))])}add(lathe([[r-.004,-h*.78],...pr,[r-.004,h*.78]].reverse(),low?56:128),m.tyre);
     // rainures
     const gv=[];const N=rear?15:17;for(let i=0;i<N;i++)for(const s of[-1,1]){const pts=[];for(let k=0;k<=6;k++){const t=k/6,z=s*h*mix(.12,.74,t),c=Math.sqrt(1-(z/h)**2*.985),rr=mix(r+.012,R,Math.pow(c,.72))+.0006,a=(i+(s>0?.5:0))*2*PI/N+t*.30;pts.push([cos(a)*rr,sin(a)*rr,z])}gv.push(sweep(pts,[.0032,.0012],{n:8,m:5,cap:false}))}add(fuse(gv),new T.MeshBasicMaterial({color:0x050506}));
-    const rp=[[r+.006,-h*.80],[r+.006,-h*.72],[r-.014,-h*.62],[r-.026,-h*.25],[r-.026,h*.25],[r-.014,h*.62],[r+.006,h*.72],[r+.006,h*.80]];add(lathe([...rp,...rp.map(([a,b])=>[a-.007,b*.985]).reverse(),rp[0]].reverse(),low?48:84),m.rim);
-    for(const s of[-1,1])add(at(new T.TorusGeometry(r+.004,.0022,8,low?48:84),[0,0,s*h*.80]),m.redm);
+    const rp=[[r+.006,-h*.80],[r+.006,-h*.72],[r-.014,-h*.62],[r-.026,-h*.25],[r-.026,h*.25],[r-.014,h*.62],[r+.006,h*.72],[r+.006,h*.80]];add(lathe([...rp,...rp.map(([a,b])=>[a-.007,b*.985]).reverse(),rp[0]].reverse(),low?56:128),m.rim);
+    for(const s of[-1,1])add(at(new T.TorusGeometry(r+.004,.0022,8,low?56:128),[0,0,s*h*.80]),m.redm);
     // cinq branches en Y
     const sp=[];for(let i=0;i<5;i++){const a=i*2*PI/5+.3,P=(rr,da,z=0)=>[cos(a+da)*rr,sin(a+da)*rr,z];sp.push(sweep([P(.034,0),P(.085,0),P(.115,.03)],t=>[.017,mix(.020,.015,t)],{n:8,m:12,sq:4}));for(const s of[-1,1])sp.push(sweep([P(.092,0),P(.14,s*.10),P(.196,s*.25)],t=>[.013,mix(.0125,.0095,t)],{n:10,m:12,sq:4}))}add(fuse(sp),m.rim);
     add(cylZ(.040,.10,[0,0,0],32),m.rim);add(cylZ(.013,.24,[0,0,0],18),m.steel);
